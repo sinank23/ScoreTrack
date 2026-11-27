@@ -113,6 +113,9 @@ class StandingsActivity : AppCompatActivity() {
             else -> ContextCompat.getColor(this, R.color.bg_page)
         }
         view.setBackgroundColor(background)
+
+        // Takıma dokununca takım sayfası açılır
+        view.setOnClickListener { TeamActivity.start(this, row.teamId, row.teamName) }
     }
 
     private fun addLegend(table: LeagueTable) {

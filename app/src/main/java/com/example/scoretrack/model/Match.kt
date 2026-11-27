@@ -34,7 +34,10 @@ data class Match(
     val penaltyScore: String?,    // "5 - 3"
     val homeRedCards: Int,
     val awayRedCards: Int,
-    val sortOrder: Int
+    val sortOrder: Int,
+    val homeTeamId: String = "",  // takım sayfasını açmak için
+    val awayTeamId: String = ""
+
 ) {
     val isLive: Boolean get() = state == MatchState.LIVE
     val hasScore: Boolean get() = homeScore.isNotEmpty() && awayScore.isNotEmpty()

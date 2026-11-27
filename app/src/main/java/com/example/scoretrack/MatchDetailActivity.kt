@@ -127,6 +127,16 @@ class MatchDetailActivity : AppCompatActivity() {
         findViewById<ImageView>(R.id.ivHomeLogo).load(i.getStringExtra(EXTRA_HOME_LOGO))
         findViewById<ImageView>(R.id.ivAwayLogo).load(i.getStringExtra(EXTRA_AWAY_LOGO))
 
+        // Takım adına ya da logosuna dokununca takım sayfası açılır
+        val homeId = i.getStringExtra(EXTRA_HOME_ID).orEmpty()
+        val awayId = i.getStringExtra(EXTRA_AWAY_ID).orEmpty()
+        listOf(R.id.tvHomeTeam, R.id.ivHomeLogo).forEach { id ->
+            findViewById<View>(id).setOnClickListener { TeamActivity.start(this, homeId, homeName) }
+        }
+        listOf(R.id.tvAwayTeam, R.id.ivAwayLogo).forEach { id ->
+            findViewById<View>(id).setOnClickListener { TeamActivity.start(this, awayId, awayName) }
+        }
+
         val liveColor = ContextCompat.getColor(this, R.color.live)
 
         findViewById<TextView>(R.id.tvScore).apply {
@@ -264,6 +274,8 @@ class MatchDetailActivity : AppCompatActivity() {
         private const val EXTRA_AWAY = "AWAY"
         private const val EXTRA_HOME_LOGO = "HOME_LOGO"
         private const val EXTRA_AWAY_LOGO = "AWAY_LOGO"
+        private const val EXTRA_HOME_ID = "HOME_ID"
+        private const val EXTRA_AWAY_ID = "AWAY_ID"
         private const val EXTRA_SCORE = "SCORE"
         private const val EXTRA_STATUS = "STATUS"
         private const val EXTRA_EXTRA = "EXTRA"
@@ -283,6 +295,8 @@ class MatchDetailActivity : AppCompatActivity() {
                 putExtra(EXTRA_AWAY, match.awayTeam)
                 putExtra(EXTRA_HOME_LOGO, match.homeLogo)
                 putExtra(EXTRA_AWAY_LOGO, match.awayLogo)
+                putExtra(EXTRA_HOME_ID, match.homeTeamId)
+                putExtra(EXTRA_AWAY_ID, match.awayTeamId)
                 putExtra(EXTRA_SCORE, if (match.hasScore) "${match.homeScore} - ${match.awayScore}" else "-")
                 putExtra(EXTRA_STATUS, MatchStatusFormatter.statusText(match))
                 putExtra(EXTRA_EXTRA, MatchStatusFormatter.extraInfo(match))

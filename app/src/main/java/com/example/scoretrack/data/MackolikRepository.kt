@@ -15,6 +15,8 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import com.example.scoretrack.model.LeagueTable
 import com.example.scoretrack.model.PlayerProfile
+import com.example.scoretrack.model.TeamPage
+import com.example.scoretrack.model.TeamPlayer
 
 object MackolikRepository {
 
@@ -92,7 +94,9 @@ object MackolikRepository {
                 penaltyScore = dto.score?.pen.asScoreText(),
                 homeRedCards = dto.redCards?.home ?: 0,
                 awayRedCards = dto.redCards?.away ?: 0,
-                sortOrder = dto.sortOrder ?: Int.MAX_VALUE
+                sortOrder = dto.sortOrder ?: Int.MAX_VALUE,
+                homeTeamId = dto.homeTeam.id.orEmpty(),
+                awayTeamId = dto.awayTeam.id.orEmpty()
             )
         }.sortedWith(
             compareBy<Match>({ it.leagueRank }, { it.competitionId }, { it.kickoffMillis }, { it.sortOrder })
@@ -192,5 +196,20 @@ object MackolikRepository {
     suspend fun fetchPlayer(profileUrl: String): PlayerProfile? = withContext(Dispatchers.IO) {
         val html = RetrofitClient.mackolikApi.getPage(profileUrl).string()
         PlayerParser.parse(html)
+    }
+
+
+    // ---------------- TAKIM SAYFASI ----------------
+    // Adresteki "x" takım adının yerine geçiyor; Mackolik sadece sondaki takım kimliğine bakıyor.
+    // "ma%C3%A7lar" = "maçlar" kelimesinin adres içindeki yazılışı.
+
+    suspend fun fetchTeamPage(teamId: String): TeamPage? = withContext(Dispatchers.IO) {
+        val html = RetrofitClient.mackolikApi.getPage("https://www.mackolik.com/takim/x/ma%C3%A7lar/$teamId").string()
+        TeamParser.parseMatches(html, teamId)
+    }
+
+    suspend fun fetchTeamSquad(teamId: String): List<TeamPlayer> = withContext(Dispatchers.IO) {
+        val html = RetrofitClient.mackolikApi.getPage("https://www.mackolik.com/takim/x/kadro/$teamId").string()
+        TeamParser.parseSquad(html)
     }
 }

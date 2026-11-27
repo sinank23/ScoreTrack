@@ -78,6 +78,14 @@ class PlayerProfileActivity : AppCompatActivity() {
             listOfNotNull(info.shirtNumber?.let { "#$it" }, info.position).joinToString("  ·  ")
         findViewById<TextView>(R.id.tvClub).text = info.clubName.orEmpty()
         findViewById<ImageView>(R.id.ivClub).load(info.clubLogo)
+
+        // Kulübe dokununca takım sayfası açılır (logo adresinin sonu takım kimliği)
+        val clubId = info.clubLogo?.substringAfterLast('/').orEmpty()
+        listOf(R.id.tvClub, R.id.ivClub).forEach { id ->
+            findViewById<View>(id).setOnClickListener {
+                TeamActivity.start(this, clubId, info.clubName.orEmpty())
+            }
+        }
         findViewById<TextView>(R.id.tvNationality).text = info.nationality.orEmpty()
         findViewById<ImageView>(R.id.ivFlag).load(info.flag)
 
