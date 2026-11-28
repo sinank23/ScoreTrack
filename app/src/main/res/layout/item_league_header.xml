@@ -38,6 +38,7 @@
 
     <!-- Dokununca puan durumu açıldığını belli etmek için -->
     <TextView
+        android:id="@+id/tvTableHint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:paddingStart="8dp"

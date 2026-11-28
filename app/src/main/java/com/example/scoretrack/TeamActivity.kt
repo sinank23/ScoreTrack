@@ -30,6 +30,8 @@ import com.example.scoretrack.ui.TeamViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.widget.Toast
+import com.example.scoretrack.data.FavoritesStore
 
 class TeamActivity : AppCompatActivity() {
 
@@ -41,8 +43,10 @@ class TeamActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var tabMatches: TextView
     private lateinit var tabSquad: TextView
+    private lateinit var btnFavorite: TextView
 
     private var teamId = ""
+    private var teamName = ""
     private var showingMatches = true
 
     private val dateFormat = SimpleDateFormat("dd.MM", Locale.US)
@@ -61,6 +65,12 @@ class TeamActivity : AppCompatActivity() {
         tabSquad = findViewById(R.id.tabSquad)
 
         teamId = intent.getStringExtra(EXTRA_TEAM_ID).orEmpty()
+
+        teamName = intent.getStringExtra(EXTRA_TEAM_NAME).orEmpty()
+
+        btnFavorite = findViewById(R.id.btnFavorite)
+        btnFavorite.setOnClickListener { toggleFavorite() }
+        updateFavoriteButton()
 
         // Sayfa yüklenene kadar elimizdeki bilgiyle başlığı hemen doldur
         findViewById<TextView>(R.id.tvName).text = intent.getStringExtra(EXTRA_TEAM_NAME).orEmpty()
@@ -89,6 +99,7 @@ class TeamActivity : AppCompatActivity() {
     // ---------------- ÜST KISIM ----------------
 
     private fun bindHeader(page: TeamPage) {
+        teamName = page.info.name
         findViewById<TextView>(R.id.tvName).text = page.info.name
         findViewById<TextView>(R.id.tvCoach).text =
             page.info.coach?.let { "Teknik Direktör: $it" }.orEmpty()
@@ -101,6 +112,24 @@ class TeamActivity : AppCompatActivity() {
             })
         }
     }
+
+    // ---------------- FAVORİ ----------------
+
+    private fun toggleFavorite() {
+        val nowFavorite = FavoritesStore.toggle(this, teamId, teamName)
+        updateFavoriteButton()
+        val message = if (nowFavorite) "$teamName favorilerine eklendi" else "$teamName favorilerinden çıkarıldı"
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    // Favoriyse dolu kırmızı yıldız, değilse boş gri yıldız
+    private fun updateFavoriteButton() {
+        val favorite = FavoritesStore.isFavorite(this, teamId)
+        btnFavorite.text = if (favorite) "★" else "☆"
+        btnFavorite.setTextColor(color(if (favorite) R.color.accent else R.color.text_secondary))
+        btnFavorite.contentDescription = if (favorite) "Favorilerden çıkar" else "Favorilere ekle"
+    }
+
 
     // ---------------- SEKMELER ----------------
 

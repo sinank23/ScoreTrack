@@ -26,18 +26,46 @@ sealed class MatchListItem {
         val flagUrl: String
     ) : MatchListItem()
 
-    data class Row(val match: Match) : MatchListItem()
+    // isFavorite: bu maç tek başına favorilere eklendi mi (satırdaki yıldız dolu mu)
+    data class Row(val match: Match, val isFavorite: Boolean = false) : MatchListItem()
 }
 
 class MatchAdapter(
     private val onMatchClick: (Match) -> Unit,
-    private val onLeagueClick: (MatchListItem.Header) -> Unit
+    private val onLeagueClick: (MatchListItem.Header) -> Unit,
+    private val onFavoriteClick: (Match) -> Unit
 ) : ListAdapter<MatchListItem, RecyclerView.ViewHolder>(DIFF) {
 
-    fun submitMatches(matches: List<Match>) {
+    // favoriteTeamIds: favori takımların kimlikleri, favoriteMatchIds: yıldızlanan maçların kimlikleri.
+    // İkisine uyan maçlar en üstte "Favorilerim" bölümünde gösterilir.
+    fun submitMatches(
+        matches: List<Match>,
+        favoriteTeamIds: Set<String> = emptySet(),
+        favoriteMatchIds: Set<String> = emptySet()
+    ) {
         val items = ArrayList<MatchListItem>(matches.size + 16)
+
+        val favorites = matches
+            .filter {
+                it.id in favoriteMatchIds ||
+                        it.homeTeamId in favoriteTeamIds || it.awayTeamId in favoriteTeamIds
+            }
+            .sortedBy { it.kickoffMillis }
+        if (favorites.isNotEmpty()) {
+            items += MatchListItem.Header(
+                competitionId = FAVORITES_ID,
+                leagueName = "★ Favorilerim",
+                countryName = "",
+                flagUrl = ""
+            )
+            favorites.forEach { items += MatchListItem.Row(it, it.id in favoriteMatchIds) }
+        }
+
+        // Favori bölümündeki maçlar aşağıda tekrar görünmesin
+        val shownOnTop = favorites.map { it.id }.toSet()
         var lastCompetition: String? = null
         for (match in matches) {
+            if (match.id in shownOnTop) continue
             if (match.competitionId != lastCompetition) {
                 items += MatchListItem.Header(
                     competitionId = match.competitionId,
@@ -47,7 +75,7 @@ class MatchAdapter(
                 )
                 lastCompetition = match.competitionId
             }
-            items += MatchListItem.Row(match)
+            items += MatchListItem.Row(match, false)
         }
         submitList(items)
     }
@@ -74,7 +102,7 @@ class MatchAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
             is MatchListItem.Header -> (holder as HeaderViewHolder).bind(item, onLeagueClick)
-            is MatchListItem.Row -> (holder as MatchViewHolder).bind(item.match, onMatchClick)
+            is MatchListItem.Row -> (holder as MatchViewHolder).bind(item, onMatchClick, onFavoriteClick)
         }
     }
 
@@ -91,14 +119,25 @@ class MatchAdapter(
         private val ivFlag: ImageView = view.findViewById(R.id.ivLeagueFlag)
         private val tvCountry: TextView = view.findViewById(R.id.tvCountry)
         private val tvLeague: TextView = view.findViewById(R.id.tvLeagueName)
+        private val tvTableHint: TextView = view.findViewById(R.id.tvTableHint)
 
         fun bind(header: MatchListItem.Header, onClick: (MatchListItem.Header) -> Unit) {
+            val isFavorites = header.competitionId == FAVORITES_ID
             tvLeague.text = header.leagueName
             tvCountry.text = header.countryName
             tvCountry.visibility = if (header.countryName.isEmpty()) View.GONE else View.VISIBLE
+            ivFlag.visibility = if (isFavorites) View.GONE else View.VISIBLE
             ivFlag.load(header.flagUrl)
-            // Lig başlığına dokununca puan durumu açılır
-            itemView.setOnClickListener { onClick(header) }
+
+            // Favoriler bir lig değil: puan tablosu yok, dokununca bir şey olmasın
+            tvTableHint.visibility = if (isFavorites) View.GONE else View.VISIBLE
+            if (isFavorites) {
+                itemView.setOnClickListener(null)
+                itemView.isClickable = false
+            } else {
+                // Lig başlığına dokununca puan durumu açılır
+                itemView.setOnClickListener { onClick(header) }
+            }
         }
     }
 
@@ -112,8 +151,10 @@ class MatchAdapter(
         private val tvAwayRed: TextView = view.findViewById(R.id.tvAwayRed)
         private val ivHomeLogo: ImageView = view.findViewById(R.id.ivHomeLogo)
         private val ivAwayLogo: ImageView = view.findViewById(R.id.ivAwayLogo)
+        private val tvFavorite: TextView = view.findViewById(R.id.tvFavorite)
 
-        fun bind(match: Match, onClick: (Match) -> Unit) {
+        fun bind(row: MatchListItem.Row, onClick: (Match) -> Unit, onFavoriteClick: (Match) -> Unit) {
+            val match = row.match
             val context = itemView.context
             val primary = ContextCompat.getColor(context, R.color.text_primary)
             val live = ContextCompat.getColor(context, R.color.live)
@@ -147,6 +188,14 @@ class MatchAdapter(
             ivAwayLogo.load(match.awayLogo)
 
             itemView.setOnClickListener { onClick(match) }
+
+            // Sağdaki yıldız: favori maçsa dolu kırmızı, değilse boş gri
+            tvFavorite.text = if (row.isFavorite) "★" else "☆"
+            tvFavorite.setTextColor(
+                ContextCompat.getColor(context, if (row.isFavorite) R.color.accent else R.color.text_secondary)
+            )
+            tvFavorite.contentDescription = if (row.isFavorite) "Favori maçlardan çıkar" else "Favori maçlara ekle"
+            tvFavorite.setOnClickListener { onFavoriteClick(match) }
         }
 
         // Durum sütunu: 21:45 / 67' / İY / MS
@@ -177,6 +226,7 @@ class MatchAdapter(
     }
 
     companion object {
+        const val FAVORITES_ID = "favorites"
         private const val TYPE_HEADER = 0
         private const val TYPE_MATCH = 1
         private const val PAYLOAD_TICK = "tick"

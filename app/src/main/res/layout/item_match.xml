@@ -114,5 +114,17 @@
                 android:textSize="11sp"
                 android:visibility="gone" />
         </LinearLayout>
+
+        <!-- Maçı favorilere ekle / çıkar -->
+        <TextView
+            android:id="@+id/tvFavorite"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
+            android:text="☆"
+            android:textColor="@color/text_secondary"
+            android:textSize="18sp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -24,6 +24,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import androidx.appcompat.app.AlertDialog
+import com.example.scoretrack.data.FavoritesStore
+import com.example.scoretrack.model.Match
 
 class MainActivity : AppCompatActivity() {
 
@@ -40,6 +43,9 @@ class MainActivity : AppCompatActivity() {
 
     private val turkish = Locale("tr", "TR")
 
+
+    // Ekrandaki son maç listesi (favoriler değişince listeyi yeniden kurmak için)
+    private var currentMatches: List<Match> = emptyList()
     // Ekran döndürülünce seçili gün kaybolmasın diye kaydediyoruz
     private var selectedCalendar: Calendar = Calendar.getInstance()
 
@@ -63,11 +69,52 @@ class MainActivity : AppCompatActivity() {
         setupDateNavigation()
         setupLiveSwitch()
         setupSwipeRefresh()
+        findViewById<View>(R.id.btnFavorites).setOnClickListener { showFavoritesDialog() }
         observeData()
         startAutoRefresh()
 
         // Ekran döndüğünde ViewModel veriyi zaten tutuyor, tekrar çekmeye gerek yok
         if (savedInstanceState == null || !viewModel.hasLoaded) loadSelectedDate() else updateDateLabels()
+    }
+
+    // Takım sayfasında favori ekleyip geri dönülünce liste hemen güncellensin
+    override fun onResume() {
+        super.onResume()
+        refreshList()
+    }
+
+    // Listeyi favorilere göre yeniden kurar (en üstte "Favorilerim" bölümü)
+    private fun refreshList() {
+        matchAdapter.submitMatches(currentMatches, FavoritesStore.ids(this), FavoritesStore.matchIds(this))
+    }
+
+    // Maç satırındaki yıldıza dokununca
+    private fun toggleFavoriteMatch(match: Match) {
+        val nowFavorite = FavoritesStore.toggleMatch(this, match.id)
+        refreshList()
+        val text = if (nowFavorite) "Favori maçlara eklendi" else "Favori maçlardan çıkarıldı"
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+    // Üstteki ★ düğmesi: favori takımların listesi, dokununca takım sayfası açılır
+    private fun showFavoritesDialog() {
+        val favorites = FavoritesStore.all(this)
+        if (favorites.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Favori takımın yok")
+                .setMessage("Bir takımın sayfasını açıp sağ üstteki ☆ işaretine dokunarak favorilerine ekleyebilirsin.")
+                .setPositiveButton("Tamam", null)
+                .show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("★ Favori Takımlarım")
+            .setItems(favorites.map { it.name }.toTypedArray()) { _, which ->
+                val team = favorites[which]
+                TeamActivity.start(this, team.id, team.name)
+            }
+            .setNegativeButton("Kapat", null)
+            .show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -80,7 +127,8 @@ class MainActivity : AppCompatActivity() {
             onMatchClick = { match -> MatchDetailActivity.start(this, match) },
             onLeagueClick = { header ->
                 StandingsActivity.start(this, header.competitionId, header.leagueName)
-            }
+            },
+            onFavoriteClick = { match -> toggleFavoriteMatch(match) }
         )
         findViewById<RecyclerView>(R.id.rvMatches).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
@@ -199,7 +247,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun observeData() {
         viewModel.matches.observe(this) { matches ->
-            matchAdapter.submitMatches(matches)
+            currentMatches = matches
+            refreshList()
             val liveCount = matches.count { it.isLive }
             tvMatchCount.text = if (matches.isEmpty()) "" else
                 if (liveCount > 0 && !switchLive.isChecked) "${matches.size} maç · $liveCount canlı"
