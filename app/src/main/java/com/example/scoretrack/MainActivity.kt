@@ -27,6 +27,8 @@ import java.util.TimeZone
 import androidx.appcompat.app.AlertDialog
 import com.example.scoretrack.data.FavoritesStore
 import com.example.scoretrack.model.Match
+import com.example.scoretrack.notify.LiveTrackerService
+import com.example.scoretrack.notify.MatchNotifier
 
 class MainActivity : AppCompatActivity() {
 
@@ -70,6 +72,10 @@ class MainActivity : AppCompatActivity() {
         setupLiveSwitch()
         setupSwipeRefresh()
         findViewById<View>(R.id.btnFavorites).setOnClickListener { showFavoritesDialog() }
+        // Favorisi olan kullanıcıdan bildirim izni iste (Android 13+)
+        if (FavoritesStore.ids(this).isNotEmpty() || FavoritesStore.matchIds(this).isNotEmpty()) {
+            MatchNotifier.askPermissionIfNeeded(this)
+        }
         observeData()
         startAutoRefresh()
 
@@ -86,11 +92,14 @@ class MainActivity : AppCompatActivity() {
     // Listeyi favorilere göre yeniden kurar (en üstte "Favorilerim" bölümü)
     private fun refreshList() {
         matchAdapter.submitMatches(currentMatches, FavoritesStore.ids(this), FavoritesStore.matchIds(this))
+        // Favori maç oynanıyorsa ya da birazdan başlıyorsa arka planda takibi başlat
+        LiveTrackerService.startIfNeeded(this, currentMatches)
     }
 
     // Maç satırındaki yıldıza dokununca
     private fun toggleFavoriteMatch(match: Match) {
         val nowFavorite = FavoritesStore.toggleMatch(this, match.id)
+        if (nowFavorite) MatchNotifier.askPermissionIfNeeded(this)
         refreshList()
         val text = if (nowFavorite) "Favori maçlara eklendi" else "Favori maçlardan çıkarıldı"
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

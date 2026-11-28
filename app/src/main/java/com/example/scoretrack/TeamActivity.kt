@@ -32,6 +32,7 @@ import java.util.Date
 import java.util.Locale
 import android.widget.Toast
 import com.example.scoretrack.data.FavoritesStore
+import com.example.scoretrack.notify.MatchNotifier
 
 class TeamActivity : AppCompatActivity() {
 
@@ -117,6 +118,7 @@ class TeamActivity : AppCompatActivity() {
 
     private fun toggleFavorite() {
         val nowFavorite = FavoritesStore.toggle(this, teamId, teamName)
+        if (nowFavorite) MatchNotifier.askPermissionIfNeeded(this)
         updateFavoriteButton()
         val message = if (nowFavorite) "$teamName favorilerine eklendi" else "$teamName favorilerinden çıkarıldı"
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

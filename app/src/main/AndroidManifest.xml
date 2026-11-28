@@ -4,6 +4,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Favori maç bildirimleri -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <application
         android:name=".ScoreTrackApp"
         android:allowBackup="true"
@@ -19,6 +24,16 @@
         <activity android:name=".PlayerProfileActivity" />
         <activity android:name=".StandingsActivity" />
         <activity android:name=".TeamActivity" />
+
+        <!-- Favori maçlar oynanırken arka planda skorları takip eden servis -->
+        <service
+            android:name=".notify.LiveTrackerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Favori maçların canlı skor bildirimleri" />
+        </service>
 
         <activity
             android:name=".MainActivity"
