@@ -163,6 +163,18 @@
             android:paddingVertical="14dp"
             android:text="Kadrolar"
             android:textSize="15sp" />
+
+
+        <TextView
+            android:id="@+id/tabStats"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:paddingVertical="14dp"
+            android:text="İstatistik"
+            android:textSize="15sp" />
     </LinearLayout>
 
     <!-- İÇERİK -->

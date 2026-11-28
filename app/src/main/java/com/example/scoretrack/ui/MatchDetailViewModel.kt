@@ -10,6 +10,7 @@ import com.example.scoretrack.model.MatchEvent
 import com.example.scoretrack.model.MatchLineups
 import kotlinx.coroutines.launch
 import java.io.IOException
+import com.example.scoretrack.model.StatGroup
 
 // Kadrolar sekmesinin durumu
 sealed class LineupState {
@@ -17,6 +18,14 @@ sealed class LineupState {
     object NotAnnounced : LineupState()
     data class Ready(val lineups: MatchLineups) : LineupState()
     data class Failed(val message: String) : LineupState()
+}
+
+// İstatistik sekmesinin durumu
+sealed class StatsState {
+    object Loading : StatsState()
+    object NotStarted : StatsState()          // maç başlamadı, istatistik yok
+    data class Ready(val groups: List<StatGroup>) : StatsState()
+    data class Failed(val message: String) : StatsState()
 }
 
 class MatchDetailViewModel : ViewModel() {
@@ -29,7 +38,12 @@ class MatchDetailViewModel : ViewModel() {
     private val _lineups = MutableLiveData<LineupState?>()
     val lineups: LiveData<LineupState?> get() = _lineups
 
-    // Canlı maçta güncel skor ve dakika (null = henüz güncelleme yok, listeden gelen bilgi kullanılır)
+
+    // null = henüz istenmedi (İstatistik sekmesine ilk geçişte yüklenir)
+    private val _stats = MutableLiveData<StatsState?>()
+    val stats: LiveData<StatsState?> get() = _stats
+
+    //canlı maçta güncel skor ve d  // Cakika (null = henüz güncelleme yok, listeden gelen bilgi kullanılır)
     private val _header = MutableLiveData<LiveHeader?>()
     val header: LiveData<LiveHeader?> get() = _header
 
@@ -64,6 +78,25 @@ class MatchDetailViewModel : ViewModel() {
                 LineupState.Failed("İnternet bağlantısı kurulamadı.")
             } catch (e: Exception) {
                 LineupState.Failed("Kadrolar yüklenemedi: ${e.message}")
+            }
+        }
+    }
+
+    // force = true: canlı maçta sekmeye her dönüşte güncel istatistikleri çek
+    fun loadStats(matchId: String, force: Boolean = false) {
+        val current = _stats.value
+        if (!force && current != null && current !is StatsState.Failed) return
+
+        // Ekranda istatistik varken yenilerken "yükleniyor" gösterme, eskisi dursun
+        if (current !is StatsState.Ready) _stats.value = StatsState.Loading
+        viewModelScope.launch {
+            _stats.value = try {
+                val groups = MackolikRepository.fetchMatchStats(matchId)
+                if (groups.isEmpty()) StatsState.NotStarted else StatsState.Ready(groups)
+            } catch (e: IOException) {
+                StatsState.Failed("İnternet bağlantısı kurulamadı.")
+            } catch (e: Exception) {
+                StatsState.Failed("İstatistikler yüklenemedi: ${e.message}")
             }
         }
     }

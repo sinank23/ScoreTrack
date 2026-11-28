@@ -26,6 +26,8 @@ import com.example.scoretrack.model.MatchEvent
 import com.example.scoretrack.ui.LineupRenderer
 import com.example.scoretrack.ui.LineupState
 import com.example.scoretrack.ui.MatchDetailViewModel
+import com.example.scoretrack.ui.StatsRenderer
+import com.example.scoretrack.ui.StatsState
 import com.example.scoretrack.util.MatchStatusFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -39,11 +41,13 @@ class MatchDetailActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var tabEvents: TextView
     private lateinit var tabLineups: TextView
+    private lateinit var tabStats: TextView
 
     private var matchId: String = ""
     private var homeName: String = ""
     private var awayName: String = ""
-    private var showingEvents = true
+    private enum class Tab { EVENTS, LINEUPS, STATS }
+    private var currentTab = Tab.EVENTS
     private var isLive = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +59,7 @@ class MatchDetailActivity : AppCompatActivity() {
         progress = findViewById(R.id.progress)
         tabEvents = findViewById(R.id.tabEvents)
         tabLineups = findViewById(R.id.tabLineups)
+        tabStats = findViewById(R.id.tabStats)
 
         matchId = intent.getStringExtra(EXTRA_ID).orEmpty()
         homeName = intent.getStringExtra(EXTRA_HOME).orEmpty()
@@ -64,9 +69,10 @@ class MatchDetailActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         bindHeader()
 
-        tabEvents.setOnClickListener { selectTab(events = true) }
-        tabLineups.setOnClickListener { selectTab(events = false) }
-        selectTab(events = true)
+        tabEvents.setOnClickListener { selectTab(Tab.EVENTS) }
+        tabLineups.setOnClickListener { selectTab(Tab.LINEUPS) }
+        tabStats.setOnClickListener { selectTab(Tab.STATS) }
+        selectTab(Tab.EVENTS)
 
         observeData()
         if (savedInstanceState == null || viewModel.events.value == null) {
@@ -152,11 +158,17 @@ class MatchDetailActivity : AppCompatActivity() {
 
     // ---------------- SEKMELER ----------------
 
-    private fun selectTab(events: Boolean) {
-        showingEvents = events
-        if (!events) viewModel.loadLineupsIfNeeded(matchId)
-        styleTab(tabEvents, selected = events)
-        styleTab(tabLineups, selected = !events)
+    private fun selectTab(tab: Tab) {
+        currentTab = tab
+        when (tab) {
+            Tab.LINEUPS -> viewModel.loadLineupsIfNeeded(matchId)
+            // Canlı maçta sekmeye her gelişte güncel istatistikleri çek
+            Tab.STATS -> viewModel.loadStats(matchId, force = isLive)
+            Tab.EVENTS -> Unit
+        }
+        styleTab(tabEvents, selected = tab == Tab.EVENTS)
+        styleTab(tabLineups, selected = tab == Tab.LINEUPS)
+        styleTab(tabStats, selected = tab == Tab.STATS)
         render()
     }
 
@@ -169,8 +181,9 @@ class MatchDetailActivity : AppCompatActivity() {
     // ---------------- VERİ ----------------
 
     private fun observeData() {
-        viewModel.events.observe(this) { if (showingEvents) render() }
-        viewModel.lineups.observe(this) { if (!showingEvents) render() }
+        viewModel.events.observe(this) { if (currentTab == Tab.EVENTS) render() }
+        viewModel.lineups.observe(this) { if (currentTab == Tab.LINEUPS) render() }
+        viewModel.stats.observe(this) { if (currentTab == Tab.STATS) render() }
         viewModel.header.observe(this) { header -> header?.let { bindLiveHeader(it) } }
 
         viewModel.error.observe(this) { msg ->
@@ -185,7 +198,20 @@ class MatchDetailActivity : AppCompatActivity() {
         llContent.removeAllViews()
         tvEmpty.visibility = View.GONE
         progress.visibility = View.GONE
-        if (showingEvents) renderEvents() else renderLineups()
+        when (currentTab) {
+            Tab.EVENTS -> renderEvents()
+            Tab.LINEUPS -> renderLineups()
+            Tab.STATS -> renderStats()
+        }
+    }
+
+    private fun renderStats() {
+        when (val state = viewModel.stats.value) {
+            null, StatsState.Loading -> progress.visibility = View.VISIBLE
+            StatsState.NotStarted -> showEmpty("İstatistikler maç başlayınca görünecek.")
+            is StatsState.Failed -> showEmpty(state.message)
+            is StatsState.Ready -> StatsRenderer.render(llContent, state.groups, homeName, awayName)
+        }
     }
 
     private fun renderLineups() {

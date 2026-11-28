@@ -17,6 +17,7 @@ import com.example.scoretrack.model.LeagueTable
 import com.example.scoretrack.model.PlayerProfile
 import com.example.scoretrack.model.TeamPage
 import com.example.scoretrack.model.TeamPlayer
+import com.example.scoretrack.model.StatGroup
 
 object MackolikRepository {
 
@@ -211,5 +212,14 @@ object MackolikRepository {
     suspend fun fetchTeamSquad(teamId: String): List<TeamPlayer> = withContext(Dispatchers.IO) {
         val html = RetrofitClient.mackolikApi.getPage("https://www.mackolik.com/takim/x/kadro/$teamId").string()
         TeamParser.parseSquad(html)
+    }
+
+
+    // ---------------- MAÇ İSTATİSTİKLERİ ----------------
+
+    // Maç başlamadıysa boş liste döner
+    suspend fun fetchMatchStats(matchId: String): List<StatGroup> = withContext(Dispatchers.IO) {
+        val html = RetrofitClient.mackolikApi.getPage("https://www.mackolik.com/mac/x/istatistik/$matchId").string()
+        MatchStatsParser.parse(html)
     }
 }
